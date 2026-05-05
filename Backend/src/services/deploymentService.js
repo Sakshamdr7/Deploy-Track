@@ -7,6 +7,12 @@ const {
 
 const VALID_STATUSES = new Set(["success", "failed", "running"]);
 const VALID_SORT_ORDERS = new Set(["latest", "oldest"]);
+const LEGACY_OWNER_EMAIL = "sakshamxiia1424@gmail.com";
+
+function resolveDeploymentOwnerEmail(deployment) {
+    const normalized = String(deployment?.userEmail || "").trim().toLowerCase();
+    return normalized || LEGACY_OWNER_EMAIL;
+}
 
 function buildStats(deployments) {
     const latestFailure = deployments.find((deployment) => deployment.status === "failed") || null;
@@ -68,6 +74,7 @@ function normalizeDeploymentPayload(body) {
         duration: Number(body.duration) > 0 ? Number(body.duration) : null,
         logs: String(body.logs || "").trim(),
         source: String(body.source || "dashboard").trim() || "dashboard",
+        userEmail: String(body.userEmail || "").trim().toLowerCase() || null,
         pipelineRunId: String(body.pipelineRunId || "").trim() || null,
         workflowName: String(body.workflowName || "").trim() || null,
         jobName: String(body.jobName || "").trim() || null,
@@ -100,6 +107,23 @@ async function getDeploymentById(id) {
     return deployment;
 }
 
+async function getDeploymentByIdForUser(id, userEmail) {
+    const deployment = await getDeploymentById(id);
+    const normalizedUserEmail = String(userEmail || "").trim().toLowerCase();
+
+    if (!normalizedUserEmail) {
+        return deployment;
+    }
+
+    if (resolveDeploymentOwnerEmail(deployment) !== normalizedUserEmail) {
+        const error = new Error("Deployment not found.");
+        error.statusCode = 404;
+        throw error;
+    }
+
+    return deployment;
+}
+
 function normalizeDeploymentQuery(query = {}) {
     const project = String(query.project || "").trim().toLowerCase();
     const status = String(query.status || "").trim().toLowerCase();
@@ -108,6 +132,7 @@ function normalizeDeploymentQuery(query = {}) {
     const source = String(query.source || "").trim().toLowerCase();
     const search = String(query.search || "").trim().toLowerCase();
     const sort = String(query.sort || "latest").trim().toLowerCase();
+    const userEmail = String(query.userEmail || "").trim().toLowerCase();
 
     return {
         project,
@@ -117,6 +142,7 @@ function normalizeDeploymentQuery(query = {}) {
         source,
         search,
         sort: VALID_SORT_ORDERS.has(sort) ? sort : "latest",
+        userEmail,
     };
 }
 
@@ -133,6 +159,8 @@ function applyDeploymentFilters(deployments, query = {}) {
             || String(deployment.branch || "").toLowerCase().includes(normalizedQuery.branch);
         const sourceMatch = !normalizedQuery.source
             || String(deployment.source || "").toLowerCase() === normalizedQuery.source;
+        const userEmailMatch = !normalizedQuery.userEmail
+            || resolveDeploymentOwnerEmail(deployment) === normalizedQuery.userEmail;
         const searchTarget = [
             deployment.message,
             deployment.commitHash,
@@ -147,7 +175,7 @@ function applyDeploymentFilters(deployments, query = {}) {
             .toLowerCase();
         const searchMatch = !normalizedQuery.search || searchTarget.includes(normalizedQuery.search);
 
-        return projectMatch && statusMatch && environmentMatch && branchMatch && sourceMatch && searchMatch;
+        return projectMatch && statusMatch && environmentMatch && branchMatch && sourceMatch && userEmailMatch && searchMatch;
     });
 
     filteredDeployments.sort((a, b) => {
@@ -175,11 +203,52 @@ async function getDeploymentStats() {
     return buildStats(deployments);
 }
 
+async function getDeploymentStatsForUser(userEmail) {
+    const deployments = await readDeployments();
+    const filtered = applyDeploymentFilters(deployments, { userEmail }).deployments;
+
+    return buildStats(filtered);
+}
+
 async function getProjectSummaries() {
     const deployments = await readDeployments();
     const summaryMap = new Map();
 
     for (const deployment of deployments) {
+        const projectName = deployment.project || "Unassigned";
+
+        if (!summaryMap.has(projectName)) {
+            summaryMap.set(projectName, {
+                project: projectName,
+                total: 0,
+                success: 0,
+                failed: 0,
+                running: 0,
+                latestDeployment: null,
+            });
+        }
+
+        const projectSummary = summaryMap.get(projectName);
+        projectSummary.total += 1;
+
+        if (projectSummary[deployment.status] !== undefined) {
+            projectSummary[deployment.status] += 1;
+        }
+
+        if (!projectSummary.latestDeployment) {
+            projectSummary.latestDeployment = deployment;
+        }
+    }
+
+    return [...summaryMap.values()].sort((left, right) => right.total - left.total);
+}
+
+async function getProjectSummariesForUser(userEmail) {
+    const deployments = await readDeployments();
+    const filteredDeployments = applyDeploymentFilters(deployments, { userEmail }).deployments;
+    const summaryMap = new Map();
+
+    for (const deployment of filteredDeployments) {
         const projectName = deployment.project || "Unassigned";
 
         if (!summaryMap.has(projectName)) {
@@ -236,8 +305,11 @@ module.exports = {
     normalizeDeploymentPayload,
     getDeployments,
     getDeploymentById,
+    getDeploymentByIdForUser,
     getDeploymentStats,
+    getDeploymentStatsForUser,
     getProjectSummaries,
+    getProjectSummariesForUser,
     createDeployment,
     queryDeployments,
 };

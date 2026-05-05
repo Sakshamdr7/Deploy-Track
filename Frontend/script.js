@@ -45,6 +45,7 @@ const viewSections = document.querySelectorAll(".view-section");
 const THEME_STORAGE_KEY = "deploy-track-theme";
 const AUTH_USERS_STORAGE_KEY = "deploy-track-users";
 const AUTH_SESSION_STORAGE_KEY = "deploy-track-session";
+const LEGACY_OWNER_EMAIL = "sakshamxiia1424@gmail.com";
 
 const viewMeta = {
     "dashboard-view": {
@@ -152,6 +153,10 @@ function getSession() {
     }
 }
 
+function getCurrentSessionEmail() {
+    return String(getSession()?.email || "").trim().toLowerCase();
+}
+
 function setSession(session) {
     localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(session));
 }
@@ -245,6 +250,18 @@ function clearFeedback() {
 
 function formatTimestamp(value) {
     return new Date(value).toLocaleString();
+}
+
+function getUserScopedQueryString(extraParams = null) {
+    const params = new URLSearchParams(extraParams || "");
+    const userEmail = getCurrentSessionEmail();
+
+    if (userEmail) {
+        params.set("userEmail", userEmail);
+    }
+
+    const queryString = params.toString();
+    return queryString ? `?${queryString}` : "";
 }
 
 function isCiTriggered(deployment) {
@@ -496,9 +513,10 @@ async function loadHealth() {
 
 async function loadDashboardData() {
     try {
+        const userQuery = getUserScopedQueryString();
         const [statsResponse, deploymentsResponse] = await Promise.all([
-            fetch("/api/stats"),
-            fetch("/api/deployments"),
+            fetch(`/api/stats${userQuery}`),
+            fetch(`/api/deployments${userQuery}`),
         ]);
 
         if (!statsResponse.ok || !deploymentsResponse.ok) {
@@ -529,9 +547,7 @@ function buildDeploymentQueryString() {
         }
     }
 
-    const queryString = params.toString();
-
-    return queryString ? `?${queryString}` : "";
+    return getUserScopedQueryString(params);
 }
 
 async function loadFilteredDeployments() {
@@ -563,7 +579,7 @@ async function loadDeploymentDetailById(id) {
     }
 
     try {
-        const response = await fetch(`/api/deployments/${encodeURIComponent(deploymentId)}`);
+        const response = await fetch(`/api/deployments/${encodeURIComponent(deploymentId)}${getUserScopedQueryString()}`);
 
         if (!response.ok) {
             throw new Error("Unable to load deployment details.");
@@ -578,7 +594,7 @@ async function loadDeploymentDetailById(id) {
 
 async function loadProjects() {
     try {
-        const response = await fetch("/api/projects");
+        const response = await fetch(`/api/projects${getUserScopedQueryString()}`);
 
         if (!response.ok) {
             throw new Error("Unable to load project summaries.");
@@ -630,6 +646,7 @@ async function triggerPipeline(templateKey) {
         ...template,
         source: "ci-simulator",
         author: "CI Bot",
+        userEmail: getCurrentSessionEmail() || LEGACY_OWNER_EMAIL,
         duration: Math.floor(60 + Math.random() * 120),
         commitHash: Math.random().toString(16).slice(2, 9),
         pipelineRunId: runId,
@@ -785,6 +802,7 @@ deploymentForm.addEventListener("submit", async (event) => {
         message: formData.get("message"),
         logs: formData.get("logs"),
         source: "dashboard",
+        userEmail: getCurrentSessionEmail() || LEGACY_OWNER_EMAIL,
     };
 
     try {

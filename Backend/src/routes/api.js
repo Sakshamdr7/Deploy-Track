@@ -2,9 +2,11 @@ const express = require("express");
 
 const {
     getDeployments,
-    getDeploymentById,
+    getDeploymentByIdForUser,
     getDeploymentStats,
+    getDeploymentStatsForUser,
     getProjectSummaries,
+    getProjectSummariesForUser,
     createDeployment,
     queryDeployments,
 } = require("../services/deploymentService");
@@ -40,7 +42,7 @@ router.get("/deployments", async (req, res) => {
 
 router.get("/deployments/:id", async (req, res) => {
     try {
-        const deployment = await getDeploymentById(req.params.id);
+        const deployment = await getDeploymentByIdForUser(req.params.id, req.query.userEmail);
 
         return res.json({
             success: true,
@@ -61,7 +63,10 @@ router.get("/deployments/:id", async (req, res) => {
 
 router.get("/stats", async (req, res) => {
     try {
-        const stats = await getDeploymentStats();
+        const userEmail = String(req.query.userEmail || "").trim().toLowerCase();
+        const stats = userEmail
+            ? await getDeploymentStatsForUser(userEmail)
+            : await getDeploymentStats();
 
         return res.json({
             success: true,
@@ -77,7 +82,10 @@ router.get("/stats", async (req, res) => {
 
 router.get("/projects", async (req, res) => {
     try {
-        const projects = await getProjectSummaries();
+        const userEmail = String(req.query.userEmail || "").trim().toLowerCase();
+        const projects = userEmail
+            ? await getProjectSummariesForUser(userEmail)
+            : await getProjectSummaries();
 
         return res.json({
             success: true,

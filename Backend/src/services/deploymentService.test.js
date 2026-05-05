@@ -10,6 +10,7 @@ const sampleDeployments = [
     {
         project: "Deploy Track",
         status: "success",
+        userEmail: "sakshamxiia1424@gmail.com",
         environment: "production",
         branch: "main",
         source: "github-actions",
@@ -22,6 +23,7 @@ const sampleDeployments = [
     {
         project: "Client Portal",
         status: "failed",
+        userEmail: "demo@deploytrack.com",
         environment: "staging",
         branch: "feature/filter-ui",
         source: "dashboard",
@@ -34,6 +36,7 @@ const sampleDeployments = [
     {
         project: "Deploy Track",
         status: "running",
+        userEmail: "sakshamxiia1424@gmail.com",
         environment: "development",
         branch: "feature/search",
         source: "dashboard",
@@ -54,6 +57,7 @@ function runTests() {
         source: "GitHub-Actions",
         search: " Deploy ",
         sort: "oldest",
+        userEmail: " SakshamXIia1424@gmail.com ",
     });
 
     assert.deepEqual(normalized, {
@@ -64,6 +68,7 @@ function runTests() {
         source: "github-actions",
         search: "deploy",
         sort: "oldest",
+        userEmail: "sakshamxiia1424@gmail.com",
     });
 
     const filteredByStatus = applyDeploymentFilters(sampleDeployments, {
@@ -83,6 +88,12 @@ function runTests() {
     assert.equal(filteredBySearch.deployments.length, 2);
     assert.equal(filteredBySearch.deployments[0].commitHash, "dev789");
     assert.equal(filteredBySearch.deployments[1].commitHash, "prod123");
+
+    const filteredByUser = applyDeploymentFilters(sampleDeployments, {
+        userEmail: "demo@deploytrack.com",
+    });
+    assert.equal(filteredByUser.deployments.length, 1);
+    assert.equal(filteredByUser.deployments[0].commitHash, "stag456");
 
     const stats = buildStats(sampleDeployments);
     assert.equal(stats.total, 3);
