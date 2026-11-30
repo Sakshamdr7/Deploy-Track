@@ -32,6 +32,7 @@ const themeToggle = document.getElementById("theme-toggle");
 const deploymentDetailPanel = document.getElementById("deployment-detail-panel");
 const logoutButton = document.getElementById("logout-button");
 const sessionUser = document.getElementById("session-user");
+const dataScope = document.getElementById("data-scope");
 const authScreen = document.getElementById("auth-screen");
 const loginTab = document.getElementById("login-tab");
 const signupTab = document.getElementById("signup-tab");
@@ -198,8 +199,10 @@ function setAuthenticatedUi(session) {
     if (isAuthenticated) {
         const name = session.name || session.email;
         sessionUser.textContent = `Signed in: ${name}`;
+        dataScope.textContent = `Data Scope: ${session.email}`;
     } else {
         sessionUser.textContent = "";
+        dataScope.textContent = "";
         setNavOpen(false);
         switchAuthMode("login");
     }
@@ -269,6 +272,10 @@ function isCiTriggered(deployment) {
     return source.includes("ci") || source === "github-actions";
 }
 
+function isSimulatedRunUrl(value) {
+    return String(value || "").toLowerCase().includes("ci-simulator.local");
+}
+
 function renderStats(stats) {
     totalCount.textContent = stats.total ?? 0;
     successCount.textContent = stats.success ?? 0;
@@ -291,7 +298,11 @@ function renderDeploymentDetail(deployment) {
         ? `
             <p class="item-meta">Pipeline Run: ${deployment.pipelineRunId}</p>
             <p class="item-meta">Workflow: ${deployment.workflowName || "N/A"} | Job: ${deployment.jobName || "N/A"}</p>
-            ${deployment.pipelineRunUrl ? `<p class="item-meta">Run Link: <a href="${deployment.pipelineRunUrl}" target="_blank" rel="noopener noreferrer">${deployment.pipelineRunUrl}</a></p>` : ""}
+            ${deployment.pipelineRunUrl
+        ? (isSimulatedRunUrl(deployment.pipelineRunUrl)
+            ? `<p class="item-meta">Run Link: ${deployment.pipelineRunUrl} (simulated)</p>`
+            : `<p class="item-meta">Run Link: <a href="${deployment.pipelineRunUrl}" target="_blank" rel="noopener noreferrer">${deployment.pipelineRunUrl}</a></p>`)
+        : ""}
         `
         : '<p class="item-meta">Pipeline metadata not attached.</p>';
 
@@ -495,7 +506,7 @@ function setNavOpen(isOpen) {
 
 async function loadHealth() {
     try {
-        const response = await fetch("/api/health");
+        const response = await fetch(`/api/health${getUserScopedQueryString()}`);
 
         if (!response.ok) {
             throw new Error("Backend is not responding.");
@@ -504,7 +515,7 @@ async function loadHealth() {
         const data = await response.json();
         latestHealthData = data;
         healthMessage.textContent = data.message;
-        healthMeta.textContent = `${data.totalDeployments} deployment records stored in ${data.storage}`;
+        healthMeta.textContent = `${data.totalDeployments} deployment records for current user in ${data.storage}`;
     } catch (error) {
         healthMessage.textContent = "Backend unavailable";
         healthMeta.textContent = error.message;

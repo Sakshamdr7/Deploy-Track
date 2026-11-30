@@ -33,6 +33,7 @@ Core workflow:
   - local demo user/session storage
   - dashboard access restricted until login
   - logout support
+- User-scoped deployment visibility (different users see isolated data)
 - Backend service layering + tests
 
 ## Tech Stack
@@ -85,11 +86,11 @@ You can also create a new demo account from the Signup tab.
 
 ## Data Files and Repo Hygiene
 
-- `Backend/data/deployments.json` is intentionally tracked as an empty array (`[]`)
-- `Backend/data/deployments.sample.json` contains realistic sample records for demo seeding
+- `Backend/data/deployments.json` currently contains curated seeded demo records
+- `Backend/data/deployments.sample.json` contains a smaller sample snapshot for reseeding
 - On first run, backend auto-creates `deployments.json` if missing
 
-To seed sample data for a demo session, copy sample file contents into `deployments.json`.
+To reseed demo data, copy `deployments.sample.json` contents into `deployments.json`.
 
 ## API Endpoints
 
@@ -107,6 +108,7 @@ To seed sample data for a demo session, copy sample file contents into `deployme
 - `environment=development|staging|production`
 - `branch=<branch-name>`
 - `source=dashboard|ci-simulator|github-actions`
+- `userEmail=<logged-in-user-email>`
 - Search also supports pipeline metadata fields (`pipelineRunId`, `workflowName`, `jobName`)
 - `search=<text>`
 - `sort=latest|oldest`

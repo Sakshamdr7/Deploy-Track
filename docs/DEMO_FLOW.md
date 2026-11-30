@@ -64,4 +64,6 @@ Mention final engineering choices:
 - focused scope
 - working core features first
 - demo auth (intentionally lightweight)
+- account-wise deployment data isolation
 - JSON persistence with clean sample-data setup for repository safety
+

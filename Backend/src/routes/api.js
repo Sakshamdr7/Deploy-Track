@@ -14,7 +14,10 @@ const {
 const router = express.Router();
 
 router.get("/health", async (req, res) => {
-    const deployments = await getDeployments();
+    const userEmail = String(req.query.userEmail || "").trim().toLowerCase();
+    const deployments = userEmail
+        ? (await queryDeployments({ userEmail })).deployments
+        : await getDeployments();
 
     return res.json({
         message: "Deploy Track Backend Running",
